@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sistema de Chegada - Abizael</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;padding:15px;background:#000;color:#fff;font-family:Arial,sans-serif;text-align:center}
+h1,h2,h3{color:#00ff66}.card{background:#111;border:1px solid #00ff66;border-radius:14px;padding:15px;margin:15px auto;max-width:950px;box-shadow:0 0 10px rgba(0,255,102,.25)}
+#relogio{font-size:30px;color:#00ff66;font-weight:bold;margin:10px 0}.nomeBox{font-size:26px;font-weight:bold;color:#fff;background:#050505;border:1px solid gold;border-radius:10px;padding:12px;margin:10px auto;max-width:420px}
+input,textarea,button{width:95%;max-width:430px;padding:12px;margin:7px;border-radius:9px;border:none;font-size:16px}input,textarea{background:#fff;color:#000}textarea{height:75px;resize:vertical}
+button{background:#00aa44;color:#fff;font-weight:bold;cursor:pointer}button:hover{background:#00cc55}.btn-red{background:#aa0000}.btn-red:hover{background:#cc0000}.btn-blue{background:#005bbb}.btn-blue:hover{background:#0074e8}.btn-gold{background:#b8860b}.btn-gold:hover{background:#daa520;color:#000}
+#alertaDanca{margin:15px auto;padding:15px;border-radius:12px;border:2px solid #00ff66;font-size:24px;font-weight:bold;animation:piscar 1s infinite;max-width:650px}.oficial{font-size:18px;color:#ffd700}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin-top:10px}.mini{background:#050505;border:1px solid #333;border-radius:10px;padding:12px}.mini strong{font-size:24px;color:#00ff66}
+table{width:100%;border-collapse:collapse;margin-top:12px;font-size:14px}th,td{border:1px solid #555;padding:8px}th{background:#222;color:#00ff66}.ok{color:#00ff66;font-weight:bold}.atraso{color:#ffd700;font-weight:bold}.critico{color:#ff8800;font-weight:bold}.grave{color:#ff4444;font-weight:bold}.small{font-size:13px;color:#bbb}@keyframes piscar{0%{opacity:1}50%{opacity:.55}100%{opacity:1}}
+@media(max-width:600px){body{padding:10px}#relogio{font-size:24px}#alertaDanca{font-size:20px}table{font-size:12px}th,td{padding:6px}}
+@media print{button,input,textarea{display:none!important}body{background:#fff;color:#000}.card{background:#fff;color:#000;border:1px solid #000;box-shadow:none}h1,h2,h3{color:#000}#alertaDanca{animation:none;color:#000!important;border-color:#000!important}.nomeBox{color:#000;background:#fff;border:1px solid #000}.oficial{color:#000}th{background:#eee;color:#000}}
+</style>
+</head>
+<body>
+<h1>🕺 Controle de Chegada</h1>
+<div class="card">
+  <h2>Relógio em Tempo Real</h2>
+  <div id="relogio"></div>
+  <div class="nomeBox">Dançarino: Abizael</div>
+  <p class="oficial">Horário oficial para estar presente na tela:</p>
+  <input type="time" id="horarioOficial" value="20:00" onchange="salvarHorarioOficial(); atualizarAlerta(); mostrarRelatorio();">
+  <div id="alertaDanca">🕺 Horário Oficial: 20:00</div>
+  <p class="small">Até o horário oficial: presente no horário. Depois disso, o sistema calcula o atraso automaticamente.</p>
+</div>
+<div class="card">
+  <h2>Registrar Chegada do Abizael</h2>
+  <input type="date" id="dataRegistro">
+  <input type="time" id="horaRegistro" readonly>
+  <textarea id="observacao" placeholder="Observação do registro, exemplo: chegou sem justificativa, alinhou coreografia, etc."></textarea>
+  <button onclick="marcarHoraAtual()">🕒 Marcar Hora Atual</button>
+  <button onclick="salvarRegistro()">💾 Salvar no Histórico</button>
+</div>
+<div class="card">
+  <h2>Relatório e Histórico</h2>
+  <button class="btn-blue" onclick="window.print()">📄 Imprimir / Salvar em PDF</button>
+  <button class="btn-gold" onclick="exportarBackup()">⬇️ Exportar Backup</button>
+  <button class="btn-red" onclick="limparHistorico()">🗑️ Limpar Histórico</button>
+  <div id="relatorio"></div>
+</div>
+<script>
+const NOME_DANCARINO = "Abizael";
+const CHAVE_HISTORICO = "historicoChegada_Abizael";
+const CHAVE_HORARIO = "horarioOficial_Abizael";
+let historico = JSON.parse(localStorage.getItem(CHAVE_HISTORICO)) || [];
+const dataInput = document.getElementById("dataRegistro");
+dataInput.valueAsDate = new Date();
+const horarioSalvo = localStorage.getItem(CHAVE_HORARIO);
+if(horarioSalvo){ document.getElementById("horarioOficial").value = horarioSalvo; }
+function dois(n){return String(n).padStart(2,"0")}
+function atualizarRelogio(){
+  const agora = new Date();
+  document.getElementById("relogio").innerHTML = agora.toLocaleDateString("pt-BR") + " - " + agora.toLocaleTimeString("pt-BR");
+  atualizarAlerta();
+}
+setInterval(atualizarRelogio,1000); atualizarRelogio();
+function salvarHorarioOficial(){ localStorage.setItem(CHAVE_HORARIO, document.getElementById("horarioOficial").value || "20:00"); }
+function minutosDoHorario(hora){ const p = hora.split(":"); return Number(p[0])*60 + Number(p[1]); }
+function atualizarAlerta(){
+  const horario = document.getElementById("horarioOficial").value || "20:00";
+  const limite = minutosDoHorario(horario);
+  const agora = new Date();
+  const atual = agora.getHours()*60 + agora.getMinutes();
+  const alerta = document.getElementById("alertaDanca");
+  if(atual <= limite){ alerta.innerHTML = "🕺✅ Abizael dentro do horário oficial: " + horario; alerta.style.color="#00ff66"; alerta.style.borderColor="#00ff66"; }
+  else if(atual <= limite + 30){ alerta.innerHTML = "⚠️🕺 Abizael em horário de atraso"; alerta.style.color="gold"; alerta.style.borderColor="gold"; }
+  else if(atual < limite + 60){ alerta.innerHTML = "🚨🕺 Atraso crítico para Abizael"; alerta.style.color="orange"; alerta.style.borderColor="orange"; }
+  else{ alerta.innerHTML = "❌🕺 Falta grave / muito atraso"; alerta.style.color="#ff4444"; alerta.style.borderColor="#ff4444"; }
+}
+function marcarHoraAtual(){
+  const agora = new Date();
+  document.getElementById("horaRegistro").value = dois(agora.getHours()) + ":" + dois(agora.getMinutes());
+  dataInput.valueAsDate = agora;
+}
+function calcularStatus(hora){
+  const limite = minutosDoHorario(document.getElementById("horarioOficial").value || "20:00");
+  const total = minutosDoHorario(hora);
+  let atraso = Math.max(0,total-limite);
+  let status = "";
+  if(total <= limite) status = "✅ Presente no Horário";
+  else if(total <= limite + 30) status = "🟡 Atrasado";
+  else if(total < limite + 60) status = "🟠 Atraso Crítico";
+  else status = "🔴 Falta Grave";
+  return {status, atraso};
+}
+function salvarRegistro(){
+  const data = document.getElementById("dataRegistro").value;
+  const hora = document.getElementById("horaRegistro").value;
+  const obs = document.getElementById("observacao").value.trim();
+  if(!data || !hora){ alert("Clique em Marcar Hora Atual antes de salvar."); return; }
+  const calc = calcularStatus(hora);
+  const registro = { nome:NOME_DANCARINO, data, hora, status:calc.status, atraso:calc.atraso, observacao:obs, horarioOficial:document.getElementById("horarioOficial").value || "20:00" };
+  historico.push(registro);
+  localStorage.setItem(CHAVE_HISTORICO, JSON.stringify(historico));
+  document.getElementById("horaRegistro").value = "";
+  document.getElementById("observacao").value = "";
+  mostrarRelatorio();
+}
+function formatarData(d){ const p=d.split("-"); return p.length===3 ? `${p[2]}/${p[1]}/${p[0]}` : d; }
+function classeStatus(status){ if(status.includes("Atrasado")) return "atraso"; if(status.includes("Crítico")) return "critico"; if(status.includes("Falta")) return "grave"; return "ok"; }
+function mostrarRelatorio(){
+  const div = document.getElementById("relatorio");
+  if(historico.length===0){ div.innerHTML = "<p>Nenhum registro salvo ainda.</p>"; return; }
+  const total = historico.length;
+  const pontual = historico.filter(r=>r.status.includes("Presente")).length;
+  const atrasado = historico.filter(r=>r.status.includes("Atrasado")).length;
+  const critico = historico.filter(r=>r.status.includes("Crítico")).length;
+  const grave = historico.filter(r=>r.status.includes("Falta")).length;
+  const minutos = historico.reduce((s,r)=>s+Number(r.atraso||0),0);
+  const perc = total ? (pontual/total)*100 : 0;
+  let html = `<div class="grid"><div class="mini"><p>Total</p><strong>${total}</strong></div><div class="mini"><p>Pontualidade</p><strong>${perc.toFixed(1)}%</strong></div><div class="mini"><p>Atrasos</p><strong>${atrasado}</strong></div><div class="mini"><p>Críticos</p><strong>${critico}</strong></div><div class="mini"><p>Faltas Graves</p><strong>${grave}</strong></div><div class="mini"><p>Minutos de atraso</p><strong>${minutos}</strong></div></div>`;
+  html += `<table><thead><tr><th>Nome</th><th>Data</th><th>Hora</th><th>Horário Oficial</th><th>Status</th><th>Atraso</th><th>Observação</th></tr></thead><tbody>`;
+  historico.slice().reverse().forEach(r=>{ html += `<tr><td>${r.nome}</td><td>${formatarData(r.data)}</td><td>${r.hora}</td><td>${r.horarioOficial||"20:00"}</td><td class="${classeStatus(r.status)}">${r.status}</td><td>${r.atraso} min</td><td>${r.observacao || "-"}</td></tr>`; });
+  html += `</tbody></table>`;
+  div.innerHTML = html;
+}
+function limparHistorico(){ if(confirm("Deseja apagar todo o histórico do Abizael?")){ historico=[]; localStorage.removeItem(CHAVE_HISTORICO); mostrarRelatorio(); } }
+function exportarBackup(){
+  const texto = JSON.stringify(historico,null,2);
+  const blob = new Blob([texto],{type:"application/json"});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url; a.download = "historico_abizael.json"; a.click(); URL.revokeObjectURL(url);
+}
+mostrarRelatorio();
+</script>
+</body>
+</html>
